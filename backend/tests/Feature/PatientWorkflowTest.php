@@ -8,6 +8,7 @@ use App\Models\Hospital;
 use App\Models\Patient;
 use App\Models\Queue;
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -19,7 +20,7 @@ class PatientWorkflowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->artisan('migrate', ['--env' => 'testing']);
+        $this->seed(RolePermissionSeeder::class);
     }
 
     public function test_appointment_check_in_creates_queue_entry(): void
@@ -42,6 +43,7 @@ class PatientWorkflowTest extends TestCase
             'password' => bcrypt('password'),
             'status' => 'active',
         ]);
+        $doctor->assignRole('doctor');
 
         $patient = Patient::create([
             'hospital_id' => $hospital->id,

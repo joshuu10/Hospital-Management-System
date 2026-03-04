@@ -49,7 +49,8 @@ class Drug extends Model
     {
         $in = $this->inventoryMovements()->where('movement_type', 'IN')->sum('qty');
         $out = $this->inventoryMovements()->where('movement_type', 'OUT')->sum('qty');
-        return $in - $out;
+        $adjust = $this->inventoryMovements()->where('movement_type', 'ADJUST')->sum('qty');
+        return $in - $out + $adjust;
     }
 
     public function isLowStock()

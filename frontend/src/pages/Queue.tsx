@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Box, Typography, Button, Chip } from '@mui/material'
+import { Box, Typography, Chip } from '@mui/material'
 import { DataGrid, GridColDef, GridActionsCellItem } from '@mui/x-data-grid'
 import { Call, CheckCircle } from '@mui/icons-material'
 import { api } from '../services/api'
@@ -44,12 +44,12 @@ export default function Queue() {
     }
   }
 
-  const columns: GridColDef[] = [
+  const columns: GridColDef<QueueType>[] = [
     {
       field: 'patient',
       headerName: 'Patient',
       width: 200,
-      valueGetter: (value) => value?.full_name || '',
+      valueGetter: (params) => params.row.patient?.full_name || '',
     },
     {
       field: 'priority',

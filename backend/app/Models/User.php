@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -41,6 +42,12 @@ class User extends Authenticatable
         ];
     }
 
+    /** Spatie Permission: use 'web' guard so API (Sanctum) users get correct roles/permissions */
+    public function getDefaultGuardName(): string
+    {
+        return 'web';
+    }
+
     public function hospital()
     {
         return $this->belongsTo(Hospital::class);
@@ -56,9 +63,19 @@ class User extends Authenticatable
         return $this->hasMany(Encounter::class, 'doctor_id');
     }
 
+    public function patient()
+    {
+        return $this->hasOne(Patient::class);
+    }
+
     public function nurseEncounters()
     {
         return $this->hasMany(Encounter::class, 'nurse_id');
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new ResetPasswordNotification($token));
     }
 
     public function getActivitylogOptions(): LogOptions

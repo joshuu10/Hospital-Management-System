@@ -13,6 +13,14 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class EncounterController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:view encounters')->only(['index', 'show']);
+        $this->middleware('permission:create encounters')->only(['store']);
+        $this->middleware('permission:edit encounters')->only(['update', 'destroy']);
+        $this->middleware('permission:record vitals')->only(['addVitals']);
+    }
+
     public function index(): AnonymousResourceCollection
     {
         $encounters = Encounter::with(['patient', 'doctor', 'nurse'])
@@ -70,5 +78,28 @@ class EncounterController extends Controller
         $vital = Vital::create($validated);
 
         return response()->json($vital, 201);
+    }
+
+    public function update(\Illuminate\Http\Request $request, Encounter $encounter): JsonResponse
+    {
+        $validated = $request->validate([
+            'notes' => 'nullable|string',
+            'diagnosis_text' => 'nullable|string',
+            'icd10_code' => 'nullable|string|max:20',
+            'ended_at' => 'nullable|date',
+        ]);
+        if (isset($validated['ended_at'])) {
+            $validated['ended_at'] = \Carbon\Carbon::parse($validated['ended_at']);
+        }
+        $encounter->update($validated);
+
+        return response()->json(new EncounterResource($encounter->load('patient', 'doctor', 'vitals', 'labOrders', 'prescriptions')));
+    }
+
+    public function destroy(Encounter $encounter): JsonResponse
+    {
+        $encounter->delete();
+
+        return response()->json(['message' => 'Encounter deleted successfully'], 200);
     }
 }

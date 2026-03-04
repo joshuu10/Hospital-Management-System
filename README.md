@@ -21,7 +21,7 @@ Enterprise-grade Hospital Management System built with Laravel (backend) and Rea
 ## Tech Stack
 
 ### Backend
-- Laravel 10.x
+- Laravel 11.x
 - Laravel Sanctum (API Authentication)
 - Spatie Laravel Permission (RBAC)
 - Spatie Laravel Activity Log (Audit)
@@ -53,7 +53,7 @@ Enterprise-grade Hospital Management System built with Laravel (backend) and Rea
 ```bash
 cd backend
 
-# Install dependencies (if composer works)
+# Install dependencies
 composer install
 
 # Copy environment file
@@ -62,20 +62,23 @@ cp .env.example .env
 # Generate application key
 php artisan key:generate
 
-# Create SQLite database
-touch database/database.sqlite
+# Create SQLite database (if using SQLite)
+# Windows: type nul > database\database.sqlite
+# Linux/Mac: touch database/database.sqlite
 
-# Run migrations
+# Run migrations (creates all tables including password_reset_tokens, patients.user_id, etc.)
 php artisan migrate
 
-# Seed database with sample data
+# Seed roles, permissions, hospitals, users, departments, patients, services, drugs, appointments
 php artisan db:seed
+
+# (Optional) Link storage for logos: php artisan storage:link
 
 # Start development server
 php artisan serve
 ```
 
-Backend will run on `http://localhost:8000`
+Backend runs at **http://localhost:8000**. API base: **http://localhost:8000/api/v1**.
 
 ### Frontend Setup
 
@@ -85,14 +88,18 @@ cd frontend
 # Install dependencies
 npm install
 
-# Copy environment file
-cp .env.example .env
+# Create .env with API URL (optional; defaults to http://localhost:8000/api/v1)
+# echo "VITE_API_BASE_URL=http://localhost:8000/api/v1" > .env
 
 # Start development server
 npm run dev
 ```
 
-Frontend will run on `http://localhost:5173`
+Frontend runs at **http://localhost:5173**. Log in with seeded credentials; theme preferences persist via `POST /settings/theme` when saved in Settings.
+
+### Patient Portal
+- Staff with "create portal account" can create a portal account for a patient: `POST /api/v1/patients/{id}/portal-account` with `email` and optional `name`. A set-password link is emailed.
+- Patient users use **Patient Portal** (sidebar) and see only their own data via `/api/v1/portal/me`, `/portal/appointments`, `/portal/invoices`, `/portal/results`, `/portal/prescriptions`.
 
 ## Default Credentials
 

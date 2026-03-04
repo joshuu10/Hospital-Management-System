@@ -3,45 +3,45 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreHospitalRequest;
+use App\Http\Requests\Api\V1\UpdateHospitalRequest;
+use App\Http\Resources\Api\V1\HospitalResource;
 use App\Models\Hospital;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class HospitalController extends Controller
 {
-    public function index()
+    public function index(): AnonymousResourceCollection
     {
-        return Hospital::paginate(15);
+        $hospitals = Hospital::orderBy('name')->paginate(request('per_page', 15));
+
+        return HospitalResource::collection($hospitals);
     }
 
-    public function store()
+    public function store(StoreHospitalRequest $request): JsonResponse
     {
-        $validated = request()->validate([
-            'name' => 'required|string',
-            'code' => 'required|string|unique:hospitals,code',
-            'address' => 'nullable|string',
-            'phone' => 'nullable|string',
-            'email' => 'nullable|email',
-        ]);
+        $hospital = Hospital::create($request->validated());
 
-        return response()->json(Hospital::create($validated), 201);
+        return response()->json(new HospitalResource($hospital), 201);
     }
 
-    public function show(Hospital $hospital)
+    public function show(Hospital $hospital): JsonResponse
     {
-        return response()->json($hospital);
+        return response()->json(new HospitalResource($hospital));
     }
 
-    public function update(Hospital $hospital)
+    public function update(UpdateHospitalRequest $request, Hospital $hospital): JsonResponse
     {
-        $validated = request()->validate([
-            'name' => 'sometimes|required|string',
-            'code' => 'sometimes|required|string|unique:hospitals,code,' . $hospital->id,
-            'address' => 'nullable|string',
-            'phone' => 'nullable|string',
-            'email' => 'nullable|email',
-        ]);
+        $hospital->update($request->validated());
 
-        $hospital->update($validated);
-        return response()->json($hospital);
+        return response()->json(new HospitalResource($hospital));
+    }
+
+    public function destroy(Hospital $hospital): JsonResponse
+    {
+        $hospital->delete();
+
+        return response()->json(['message' => 'Hospital deleted successfully'], 200);
     }
 }

@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\Drug;
 use App\Repositories\AppointmentRepository;
 use App\Repositories\PatientRepository;
 use App\Repositories\QueueRepository;
 use App\Services\AppointmentService;
 use App\Services\PatientService;
 use App\Services\QueueService;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -26,6 +28,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        //
+        Relation::morphMap([
+            'drug' => Drug::class,
+        ]);
     }
 }

@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:view reports');
+    }
+
     public function dashboard()
     {
         $hospitalId = auth()->user()->hospital_id;

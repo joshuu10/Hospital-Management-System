@@ -13,7 +13,10 @@ class QueueController extends Controller
 {
     public function __construct(
         protected QueueService $queueService
-    ) {}
+    ) {
+        $this->middleware('permission:view queue')->only(['index']);
+        $this->middleware('permission:manage queue')->only(['call', 'complete']);
+    }
 
     public function index(): AnonymousResourceCollection
     {

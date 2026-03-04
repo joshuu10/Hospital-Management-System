@@ -1,4 +1,4 @@
-import { useState, ReactNode } from 'react'
+import { useState, useEffect, ReactNode } from 'react'
 import {
   Box,
   Drawer,
@@ -36,11 +36,14 @@ import {
   Brightness4,
   Brightness7,
   Person as PersonIcon,
+  Notifications as NotificationsIcon,
 } from '@mui/icons-material'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
+import { getEffectivePermissions } from '../../constants/rolePermissions'
 import { useTheme as useCustomTheme } from '../../contexts/ThemeContext'
 import { useSnackbar } from 'notistack'
+import { api } from '../../services/api'
 
 const drawerWidth = 240
 
@@ -48,21 +51,22 @@ interface MenuItem {
   text: string
   icon: ReactNode
   path: string
+  permission?: string
   roles?: string[]
 }
 
 const menuItems: MenuItem[] = [
   { text: 'Dashboard', icon: <Dashboard />, path: '/' },
-  { text: 'Patient Portal', icon: <PersonIcon />, path: '/portal' },
-  { text: 'Patients', icon: <People />, path: '/patients' },
-  { text: 'Appointments', icon: <CalendarToday />, path: '/appointments' },
-  { text: 'Queue', icon: <Queue />, path: '/queue' },
-  { text: 'Encounters', icon: <LocalHospital />, path: '/encounters' },
-  { text: 'Lab Orders', icon: <Science />, path: '/lab-orders' },
-  { text: 'Imaging', icon: <Image />, path: '/imaging-orders' },
-  { text: 'Prescriptions', icon: <Medication />, path: '/prescriptions' },
-  { text: 'Drugs', icon: <Inventory />, path: '/drugs' },
-  { text: 'Invoices', icon: <Receipt />, path: '/invoices' },
+  { text: 'Patient Portal', icon: <PersonIcon />, path: '/portal', permission: 'create portal account', roles: ['patient'] },
+  { text: 'Patients', icon: <People />, path: '/patients', permission: 'view patients' },
+  { text: 'Appointments', icon: <CalendarToday />, path: '/appointments', permission: 'view appointments' },
+  { text: 'Queue', icon: <Queue />, path: '/queue', permission: 'view queue' },
+  { text: 'Encounters', icon: <LocalHospital />, path: '/encounters', permission: 'view encounters' },
+  { text: 'Lab Orders', icon: <Science />, path: '/lab-orders', permission: 'view lab orders' },
+  { text: 'Imaging', icon: <Image />, path: '/imaging-orders', permission: 'view imaging orders' },
+  { text: 'Prescriptions', icon: <Medication />, path: '/prescriptions', permission: 'view prescriptions' },
+  { text: 'Drugs', icon: <Inventory />, path: '/drugs', permission: 'view drugs' },
+  { text: 'Invoices', icon: <Receipt />, path: '/invoices', permission: 'view invoices' },
   { text: 'Users', icon: <People />, path: '/users', roles: ['super_admin', 'hospital_admin'] },
   { text: 'Departments', icon: <Settings />, path: '/departments', roles: ['super_admin', 'hospital_admin'] },
   { text: 'Services', icon: <Settings />, path: '/services', roles: ['super_admin', 'hospital_admin'] },
@@ -72,6 +76,8 @@ const menuItems: MenuItem[] = [
 export default function Layout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
+  const [notifAnchor, setNotifAnchor] = useState<null | HTMLElement>(null)
+  const [notifications, setNotifications] = useState<{ id: number; data: { message?: string }; read_at: string | null }[]>([])
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const navigate = useNavigate()
@@ -103,9 +109,24 @@ export default function Layout({ children }: { children: ReactNode }) {
     handleMenuClose()
   }
 
+  useEffect(() => {
+    api.get('/notifications').then((res) => {
+      const d = res.data?.data ?? res.data
+      setNotifications(Array.isArray(d) ? d : [])
+    }).catch(() => {})
+  }, [])
+
+  const unreadCount = notifications.filter((n) => !n.read_at).length
+
+  const effectivePermissions = getEffectivePermissions(user?.permissions, user?.roles)
+
   const filteredMenuItems = menuItems.filter((item) => {
-    if (!item.roles) return true
-    return user?.roles?.some((role) => item.roles?.includes(role.name))
+    const hasRole = item.roles && user?.roles?.some((role) => item.roles?.includes(role.name))
+    const hasPermission = item.permission && effectivePermissions.includes(item.permission)
+    if (item.roles || item.permission) {
+      return Boolean(hasRole || hasPermission)
+    }
+    return true
   })
 
   const drawer = (
@@ -159,6 +180,54 @@ export default function Layout({ children }: { children: ReactNode }) {
           <IconButton color="inherit" onClick={toggleMode}>
             {mode === 'dark' ? <Brightness7 /> : <Brightness4 />}
           </IconButton>
+          <IconButton color="inherit" onClick={(e) => setNotifAnchor(e.currentTarget)}>
+            <Box sx={{ position: 'relative' }}>
+              <NotificationsIcon />
+              {unreadCount > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: -2,
+                    right: -2,
+                    background: 'red',
+                    borderRadius: 10,
+                    minWidth: 18,
+                    height: 18,
+                    fontSize: 11,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </Box>
+          </IconButton>
+          <Menu
+            anchorEl={notifAnchor}
+            open={Boolean(notifAnchor)}
+            onClose={() => setNotifAnchor(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
+            {notifications.length === 0 ? (
+              <ListItem><ListItemText primary="No notifications" /></ListItem>
+            ) : (
+              notifications.slice(0, 10).map((n) => (
+                <MenuItem
+                  key={n.id}
+                  onClick={() => {
+                    api.post(`/notifications/${n.id}/read`).then(() => {
+                      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x)))
+                    }).catch(() => {})
+                  }}
+                >
+                  <ListItemText primary={n.data?.message ?? 'Notification'} secondary={n.read_at ? 'Read' : 'New'} />
+                </MenuItem>
+              ))
+            )}
+          </Menu>
           <IconButton color="inherit" onClick={handleMenuClick}>
             <Avatar sx={{ width: 32, height: 32 }}>
               {user?.name?.charAt(0).toUpperCase()}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Box,
   Typography,
@@ -24,12 +24,18 @@ const GRADIENT_PRESETS = [
 ]
 
 export default function Settings() {
-  const { updateTheme, theme, mode, toggleMode } = useTheme()
+  const { updateTheme, themeConfig, mode, toggleMode } = useTheme()
   const { enqueueSnackbar } = useSnackbar()
-  const [primary, setPrimary] = useState(theme.palette.primary.main)
-  const [secondary, setSecondary] = useState(theme.palette.secondary.main)
-  const [borderRadius, setBorderRadius] = useState(theme.shape?.borderRadius ?? 8)
+  const [primary, setPrimary] = useState(themeConfig.primary)
+  const [secondary, setSecondary] = useState(themeConfig.secondary)
+  const [borderRadius, setBorderRadius] = useState(themeConfig.borderRadius)
   const [fontScale, setFontScale] = useState(100)
+
+  useEffect(() => {
+    setPrimary(themeConfig.primary)
+    setSecondary(themeConfig.secondary)
+    setBorderRadius(themeConfig.borderRadius)
+  }, [themeConfig.primary, themeConfig.secondary, themeConfig.borderRadius])
 
   const handlePrimaryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value
@@ -54,9 +60,15 @@ export default function Settings() {
     enqueueSnackbar('Gradient applied (use in custom components)', { variant: 'info' })
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    const payload = { primary, secondary, borderRadius, gradientPreset: themeConfig.gradientPreset, mode }
     updateTheme({ primary, secondary, borderRadius })
-    enqueueSnackbar('Theme saved to localStorage', { variant: 'success' })
+    try {
+      await import('../services/api').then(({ api }) => api.post('/settings/theme', { theme: payload }))
+      enqueueSnackbar('Theme saved', { variant: 'success' })
+    } catch {
+      enqueueSnackbar('Theme saved locally (could not sync to server)', { variant: 'info' })
+    }
   }
 
   return (

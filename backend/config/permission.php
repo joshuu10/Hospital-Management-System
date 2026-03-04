@@ -13,7 +13,7 @@ return [
         'role_has_permissions' => 'role_has_permissions',
     ],
     'column_names' => [
-        'model_morphism_key' => 'model_type',
+        'model_morphism_key' => 'model_id',
     ],
     'cache' => [
         'expiration_time' => \DateInterval::createFromDateString('24 hours'),

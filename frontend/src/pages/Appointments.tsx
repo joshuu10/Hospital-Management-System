@@ -23,25 +23,29 @@ export default function Appointments() {
     }
   }
 
-  const columns: GridColDef[] = [
+  const columns: GridColDef<Appointment>[] = [
     { field: 'id', headerName: 'ID', width: 80 },
     {
       field: 'patient',
       headerName: 'Patient',
       width: 200,
-      valueGetter: (value) => value?.full_name || '',
+      valueGetter: (params) => params.row.patient?.full_name || '',
     },
     {
       field: 'doctor',
       headerName: 'Doctor',
       width: 150,
-      valueGetter: (value) => value?.name || '',
+      valueGetter: (params) => params.row.doctor?.name || '',
     },
     {
       field: 'scheduled_at',
       headerName: 'Scheduled At',
       width: 200,
-      valueGetter: (value) => new Date(value).toLocaleString(),
+      valueGetter: (params) => (params.value ? new Date(params.value as string) : null),
+      valueFormatter: (params) => {
+        const d = params.value as Date | null
+        return d ? d.toLocaleString() : ''
+      },
     },
     { field: 'status', headerName: 'Status', width: 150 },
   ]

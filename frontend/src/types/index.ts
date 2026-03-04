@@ -6,8 +6,9 @@ export interface User {
   hospital_id?: number
   status: string
   roles?: Role[]
-  permissions?: Permission[]
+  permissions?: string[]
   hospital?: Hospital
+  theme_preferences?: Record<string, unknown>
 }
 
 export interface Role {
@@ -129,6 +130,7 @@ export interface Invoice {
   total: number
   discount: number
   patient_payable: number
+  paid_amount?: number
   items: InvoiceItem[]
   payments: Payment[]
 }

@@ -1,5 +1,9 @@
+import { useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './contexts/AuthContext'
+import { useTheme } from './contexts/ThemeContext'
+import { RequireRole } from './components/guards/RequireRole'
+import { RequirePermission } from './components/guards/RequirePermission'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Layout from './components/Layout/Layout'
@@ -17,9 +21,15 @@ import Departments from './pages/Departments'
 import Services from './pages/Services'
 import Settings from './pages/Settings'
 import PatientPortal from './pages/portal/PatientPortal'
+import AccessDenied from './pages/AccessDenied'
 
 function App() {
   const { user, loading } = useAuth()
+  const { hydrateFromUser } = useTheme()
+
+  useEffect(() => {
+    if (user?.theme_preferences) hydrateFromUser(user.theme_preferences as Record<string, unknown>)
+  }, [user?.theme_preferences, hydrateFromUser])
 
   if (loading) {
     return <div>Loading...</div>
@@ -38,20 +48,21 @@ function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
-        <Route path="/patients" element={<Patients />} />
-        <Route path="/appointments" element={<Appointments />} />
-        <Route path="/queue" element={<Queue />} />
-        <Route path="/encounters" element={<Encounters />} />
-        <Route path="/lab-orders" element={<LabOrders />} />
-        <Route path="/imaging-orders" element={<ImagingOrders />} />
-        <Route path="/prescriptions" element={<Prescriptions />} />
-        <Route path="/drugs" element={<Drugs />} />
-        <Route path="/invoices" element={<Invoices />} />
-        <Route path="/users" element={<Users />} />
-        <Route path="/departments" element={<Departments />} />
-        <Route path="/services" element={<Services />} />
+        <Route path="/patients" element={<RequirePermission permissions={['view patients']}><Patients /></RequirePermission>} />
+        <Route path="/appointments" element={<RequirePermission permissions={['view appointments']}><Appointments /></RequirePermission>} />
+        <Route path="/queue" element={<RequirePermission permissions={['view queue']}><Queue /></RequirePermission>} />
+        <Route path="/encounters" element={<RequirePermission permissions={['view encounters']}><Encounters /></RequirePermission>} />
+        <Route path="/lab-orders" element={<RequirePermission permissions={['view lab orders']}><LabOrders /></RequirePermission>} />
+        <Route path="/imaging-orders" element={<RequirePermission permissions={['view imaging orders']}><ImagingOrders /></RequirePermission>} />
+        <Route path="/prescriptions" element={<RequirePermission permissions={['view prescriptions']}><Prescriptions /></RequirePermission>} />
+        <Route path="/drugs" element={<RequirePermission permissions={['view drugs']}><Drugs /></RequirePermission>} />
+        <Route path="/invoices" element={<RequirePermission permissions={['view invoices']}><Invoices /></RequirePermission>} />
+        <Route path="/users" element={<RequireRole roles={['super_admin', 'hospital_admin']}><Users /></RequireRole>} />
+        <Route path="/departments" element={<RequireRole roles={['super_admin', 'hospital_admin']}><Departments /></RequireRole>} />
+        <Route path="/services" element={<RequireRole roles={['super_admin', 'hospital_admin']}><Services /></RequireRole>} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/portal" element={<PatientPortal />} />
+        <Route path="/access-denied" element={<AccessDenied />} />
         <Route path="/login" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

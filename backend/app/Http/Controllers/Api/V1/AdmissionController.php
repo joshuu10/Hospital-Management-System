@@ -3,26 +3,34 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreAdmissionRequest;
+use App\Http\Requests\Api\V1\UpdateAdmissionRequest;
+use App\Http\Resources\Api\V1\AdmissionResource;
 use App\Models\Admission;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class AdmissionController extends Controller
 {
-    public function index()
+    public function __construct()
     {
-        return Admission::with(['patient', 'attendingDoctor'])->paginate(15);
+        $this->middleware('permission:view admissions')->only(['index', 'show', 'update', 'destroy']);
+        $this->middleware('permission:admit patients')->only(['store']);
+        $this->middleware('permission:discharge patients')->only(['discharge']);
     }
 
-    public function store()
+    public function index(): AnonymousResourceCollection
     {
-        $validated = request()->validate([
-            'patient_id' => 'required|exists:patients,id',
-            'attending_doctor_id' => 'required|exists:users,id',
-            'ward' => 'nullable|string',
-            'bed_no' => 'nullable|string',
-            'admission_notes' => 'nullable|string',
-        ]);
+        $admissions = Admission::with(['patient', 'attendingDoctor'])
+            ->orderBy('admitted_at', 'desc')
+            ->paginate(request('per_page', 15));
 
+        return AdmissionResource::collection($admissions);
+    }
+
+    public function store(StoreAdmissionRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
         $admission = Admission::create([
             'hospital_id' => auth()->user()->hospital_id,
             'patient_id' => $validated['patient_id'],
@@ -33,7 +41,26 @@ class AdmissionController extends Controller
             'admission_notes' => $validated['admission_notes'] ?? null,
         ]);
 
-        return response()->json($admission, 201);
+        return response()->json(new AdmissionResource($admission->load('patient', 'attendingDoctor')), 201);
+    }
+
+    public function show(Admission $admission): JsonResponse
+    {
+        return response()->json(new AdmissionResource($admission->load('patient', 'attendingDoctor')));
+    }
+
+    public function update(UpdateAdmissionRequest $request, Admission $admission): JsonResponse
+    {
+        $admission->update($request->validated());
+
+        return response()->json(new AdmissionResource($admission->load('patient', 'attendingDoctor')));
+    }
+
+    public function destroy(Admission $admission): JsonResponse
+    {
+        $admission->delete();
+
+        return response()->json(['message' => 'Admission deleted successfully'], 200);
     }
 
     public function discharge(Admission $admission): JsonResponse
@@ -48,6 +75,6 @@ class AdmissionController extends Controller
             'discharge_notes' => $validated['discharge_notes'] ?? null,
         ]);
 
-        return response()->json($admission);
+        return response()->json(new AdmissionResource($admission->load('patient', 'attendingDoctor')));
     }
 }

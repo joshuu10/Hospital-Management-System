@@ -5,10 +5,6 @@ import {
   LocalHospital,
   AttachMoney,
   Inventory,
-  Queue,
-  CalendarToday,
-  Medication,
-  Science,
 } from '@mui/icons-material'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { api } from '../services/api'
@@ -48,7 +44,10 @@ export default function Dashboard() {
       setVisits(visitsRes.data)
       setRevenue(revenueRes.data)
     } catch (error) {
-      console.error('Failed to fetch dashboard data', error)
+      // User may lack "view reports" permission – show empty state
+      setStats({})
+      setVisits([])
+      setRevenue([])
     }
   }
 

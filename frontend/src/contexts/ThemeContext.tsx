@@ -14,17 +14,19 @@ interface ThemeContextType {
   mode: PaletteMode
   toggleMode: () => void
   theme: Theme
+  themeConfig: ThemeConfig
   updateTheme: (updates: Partial<ThemeConfig>) => void
+  hydrateFromUser: (prefs: Record<string, unknown> | null | undefined) => void
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 
-const defaultTheme = {
+const defaultTheme: ThemeConfig = {
   primary: '#1976d2',
   secondary: '#dc004e',
   borderRadius: 8,
   density: 'comfortable' as const,
-  gradientPreset: '' as string,
+  gradientPreset: '',
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -33,10 +35,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return (saved as PaletteMode) || 'light'
   })
 
-  const [themeConfig, setThemeConfig] = useState(() => {
+  const [themeConfig, setThemeConfig] = useState<ThemeConfig>(() => {
     const saved = localStorage.getItem('themeConfig')
-    return saved ? JSON.parse(saved) : defaultTheme
+    if (!saved) return defaultTheme
+    try {
+      return { ...defaultTheme, ...(JSON.parse(saved) as Partial<ThemeConfig>) }
+    } catch {
+      return defaultTheme
+    }
   })
+
+  const hydrateFromUser = (prefs: Record<string, unknown> | null | undefined) => {
+    if (prefs && typeof prefs === 'object') {
+      setThemeConfig((prev) => ({
+        ...prev,
+        primary: (prefs.primary as string) ?? prev.primary,
+        secondary: (prefs.secondary as string) ?? prev.secondary,
+        borderRadius: Number(prefs.borderRadius) ?? prev.borderRadius,
+        gradientPreset: (prefs.gradientPreset as string) ?? prev.gradientPreset,
+      }))
+      if (prefs.mode === 'dark' || prefs.mode === 'light') setMode(prefs.mode as PaletteMode)
+    }
+  }
 
   const theme = useMemo(() => {
     return createTheme({
@@ -84,11 +104,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }
 
   const updateTheme = (updates: Partial<ThemeConfig>) => {
-    setThemeConfig((prev) => ({ ...prev, ...updates }))
+    setThemeConfig((prev: ThemeConfig) => ({ ...prev, ...updates }))
   }
 
   return (
-    <ThemeContext.Provider value={{ mode, toggleMode, theme, updateTheme }}>
+    <ThemeContext.Provider value={{ mode, toggleMode, theme, themeConfig, updateTheme, hydrateFromUser }}>
       <MUIThemeProvider theme={theme}>
         {children}
       </MUIThemeProvider>

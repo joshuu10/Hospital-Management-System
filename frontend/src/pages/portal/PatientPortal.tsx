@@ -12,13 +12,13 @@ import {
   Tabs,
   Tab,
   Skeleton,
+  Alert,
 } from '@mui/material'
 import {
   CalendarToday,
   Receipt,
   Science,
   Medication,
-  Person,
 } from '@mui/icons-material'
 import { api } from '../../services/api'
 import { useAuth } from '../../contexts/AuthContext'
@@ -40,21 +40,42 @@ function TabPanel({ children, value, index }: TabPanelProps) {
 export default function PatientPortal() {
   const { user } = useAuth()
   const [tab, setTab] = useState(0)
+  const [profile, setProfile] = useState<any>(null)
   const [appointments, setAppointments] = useState<any[]>([])
   const [invoices, setInvoices] = useState<any[]>([])
+  const [results, setResults] = useState<{ lab_orders: any[]; imaging_orders: any[] } | null>(null)
+  const [prescriptions, setPrescriptions] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [portalError, setPortalError] = useState<string | null>(null)
 
   useEffect(() => {
     const fetch = async () => {
+      setPortalError(null)
       try {
-        const [aptRes, invRes] = await Promise.all([
-          api.get('/appointments').catch(() => ({ data: { data: [] } })),
-          api.get('/invoices').catch(() => ({ data: { data: [] } })),
+        const meRes = await api.get('/portal/me').catch((err) => {
+          if (err.response?.status === 403) setPortalError('No patient account linked to your user.')
+          else if (err.response?.status === 500) setPortalError('Unable to load patient data.')
+          return null
+        })
+        if (!meRes) {
+          setLoading(false)
+          return
+        }
+        setProfile(meRes.data)
+
+        const [aptRes, invRes, resRes, rxRes] = await Promise.all([
+          api.get('/portal/appointments').catch(() => ({ data: { data: [] } })),
+          api.get('/portal/invoices').catch(() => ({ data: { data: [] } })),
+          api.get('/portal/results').catch(() => ({ data: { lab_orders: [], imaging_orders: [] } })),
+          api.get('/portal/prescriptions').catch(() => ({ data: { data: [] } })),
         ])
-        setAppointments(aptRes.data?.data || aptRes.data || [])
-        setInvoices(invRes.data?.data || invRes.data || [])
+        setAppointments(aptRes.data?.data ?? aptRes.data ?? [])
+        setInvoices(invRes.data?.data ?? invRes.data ?? [])
+        setResults(resRes.data ? { lab_orders: resRes.data.lab_orders ?? [], imaging_orders: resRes.data.imaging_orders ?? [] } : null)
+        setPrescriptions(rxRes.data?.data ?? rxRes.data ?? [])
       } catch (e) {
         console.error(e)
+        setPortalError('Unable to load portal data.')
       } finally {
         setLoading(false)
       }
@@ -62,13 +83,25 @@ export default function PatientPortal() {
     fetch()
   }, [])
 
+  if (portalError) {
+    return (
+      <Box>
+        <Typography variant="h4" gutterBottom>Patient Portal</Typography>
+        <Alert severity="info">{portalError} Use this page only if you have a patient account.</Alert>
+      </Box>
+    )
+  }
+
+  const labResults = results?.lab_orders ?? []
+  const imagingResults = results?.imaging_orders ?? []
+
   return (
     <Box>
       <Typography variant="h4" gutterBottom>
         Patient Portal
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 2 }}>
-        {user?.name && `Welcome, ${user.name}. `}
+        {profile ? `Welcome, ${profile.first_name} ${profile.last_name}. ` : user?.name ? `Welcome, ${user.name}. ` : ''}
         View your appointments, invoices, results, and prescriptions.
       </Typography>
 
@@ -111,7 +144,7 @@ export default function PatientPortal() {
                 <Box>
                   <Typography variant="h6">Results</Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Lab & imaging
+                    {loading ? '...' : (labResults.length + imagingResults.length)} released
                   </Typography>
                 </Box>
               </CardContent>
@@ -126,7 +159,7 @@ export default function PatientPortal() {
                 <Box>
                   <Typography variant="h6">Prescriptions</Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Medication history
+                    {loading ? '...' : prescriptions.length} record(s)
                   </Typography>
                 </Box>
               </CardContent>
@@ -150,11 +183,11 @@ export default function PatientPortal() {
               <Typography color="text.secondary">No appointments found.</Typography>
             ) : (
               <List>
-                {appointments.slice(0, 10).map((apt: any) => (
+                {appointments.map((apt: any) => (
                   <ListItem key={apt.id}>
                     <ListItemText
-                      primary={apt.patient?.full_name || 'Appointment'}
-                      secondary={`${new Date(apt.scheduled_at).toLocaleString()} — ${apt.status}`}
+                      primary={new Date(apt.scheduled_at).toLocaleString()}
+                      secondary={`${apt.status}${apt.reason ? ` — ${apt.reason}` : ''}`}
                     />
                   </ListItem>
                 ))}
@@ -168,11 +201,11 @@ export default function PatientPortal() {
               <Typography color="text.secondary">No invoices found.</Typography>
             ) : (
               <List>
-                {invoices.slice(0, 10).map((inv: any) => (
+                {invoices.map((inv: any) => (
                   <ListItem key={inv.id}>
                     <ListItemText
                       primary={inv.invoice_no}
-                      secondary={`${inv.status} — $${inv.patient_payable ?? inv.total}`}
+                      secondary={`${inv.status} — ${Number(inv.patient_payable ?? inv.total).toFixed(2)}`}
                     />
                   </ListItem>
                 ))}
@@ -180,14 +213,56 @@ export default function PatientPortal() {
             )}
           </TabPanel>
           <TabPanel value={tab} index={2}>
-            <Typography color="text.secondary">
-              Lab and imaging results will appear here when released by the facility.
-            </Typography>
+            {loading ? (
+              <Skeleton variant="rectangular" height={120} />
+            ) : (labResults.length === 0 && imagingResults.length === 0) ? (
+              <Typography color="text.secondary">No released results yet. Lab and imaging results appear here when released by the facility.</Typography>
+            ) : (
+              <Box>
+                {labResults.length > 0 && (
+                  <>
+                    <Typography variant="subtitle2" gutterBottom>Lab</Typography>
+                    <List dense>
+                      {labResults.map((o: any) => (
+                        <ListItem key={o.id}>
+                          <ListItemText primary={o.id} secondary={o.items?.map((i: any) => `${i.test_name}: ${i.result_value}`).join(' · ')} />
+                        </ListItem>
+                      ))}
+                    </List>
+                  </>
+                )}
+                {imagingResults.length > 0 && (
+                  <>
+                    <Typography variant="subtitle2" gutterBottom sx={{ mt: 2 }}>Imaging</Typography>
+                    <List dense>
+                      {imagingResults.map((o: any) => (
+                        <ListItem key={o.id}>
+                          <ListItemText primary={`${o.modality} — ${o.body_part}`} secondary={o.report_summary} />
+                        </ListItem>
+                      ))}
+                    </List>
+                  </>
+                )}
+              </Box>
+            )}
           </TabPanel>
           <TabPanel value={tab} index={3}>
-            <Typography color="text.secondary">
-              Your prescription history will appear here.
-            </Typography>
+            {loading ? (
+              <Skeleton variant="rectangular" height={120} />
+            ) : prescriptions.length === 0 ? (
+              <Typography color="text.secondary">No prescriptions found.</Typography>
+            ) : (
+              <List>
+                {prescriptions.map((rx: any) => (
+                  <ListItem key={rx.id}>
+                    <ListItemText
+                      primary={rx.items?.map((i: any) => i.drug?.name || 'Item').join(', ')}
+                      secondary={`${rx.status} · ${rx.created_at ? new Date(rx.created_at).toLocaleDateString() : ''}`}
+                    />
+                  </ListItem>
+                ))}
+              </List>
+            )}
           </TabPanel>
         </CardContent>
       </Card>

@@ -31,6 +31,16 @@ class AppointmentService
         return $this->repository->create($data);
     }
 
+    public function update(Appointment $appointment, array $data): Appointment
+    {
+        return $this->repository->update($appointment, $data);
+    }
+
+    public function delete(Appointment $appointment): bool
+    {
+        return $this->repository->delete($appointment);
+    }
+
     public function checkIn(Appointment $appointment): Queue
     {
         $appointment->update(['status' => 'checked_in']);

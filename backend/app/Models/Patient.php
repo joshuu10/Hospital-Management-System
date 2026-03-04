@@ -15,6 +15,7 @@ class Patient extends Model
 
     protected $fillable = [
         'hospital_id',
+        'user_id',
         'patient_no',
         'first_name',
         'last_name',
@@ -48,6 +49,11 @@ class Patient extends Model
     public function hospital()
     {
         return $this->belongsTo(Hospital::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function appointments()

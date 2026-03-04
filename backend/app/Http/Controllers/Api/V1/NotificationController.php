@@ -17,6 +17,9 @@ class NotificationController extends Controller
 
     public function markAsRead(Notification $notification): JsonResponse
     {
+        if ($notification->user_id !== auth()->id()) {
+            abort(403, 'You can only mark your own notifications as read.');
+        }
         $notification->update(['read_at' => now()]);
         return response()->json($notification);
     }

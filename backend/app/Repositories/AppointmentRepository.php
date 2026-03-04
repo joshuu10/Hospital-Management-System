@@ -35,6 +35,11 @@ class AppointmentRepository
     public function update(Appointment $appointment, array $data): Appointment
     {
         $appointment->update($data);
-        return $appointment->fresh();
+        return $appointment->fresh(['patient', 'doctor', 'department']);
+    }
+
+    public function delete(Appointment $appointment): bool
+    {
+        return $appointment->delete();
     }
 }

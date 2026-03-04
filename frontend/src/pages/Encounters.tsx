@@ -23,24 +23,28 @@ export default function Encounters() {
     }
   }
 
-  const columns: GridColDef[] = [
+  const columns: GridColDef<Encounter>[] = [
     {
       field: 'patient',
       headerName: 'Patient',
       width: 200,
-      valueGetter: (value) => value?.full_name || '',
+      valueGetter: (params) => params.row.patient?.full_name || '',
     },
     {
       field: 'doctor',
       headerName: 'Doctor',
       width: 150,
-      valueGetter: (value) => value?.name || '',
+      valueGetter: (params) => params.row.doctor?.name || '',
     },
     {
       field: 'started_at',
       headerName: 'Started At',
       width: 200,
-      valueGetter: (value) => new Date(value).toLocaleString(),
+      valueGetter: (params) => (params.value ? new Date(params.value as string) : null),
+      valueFormatter: (params) => {
+        const d = params.value as Date | null
+        return d ? d.toLocaleString() : ''
+      },
     },
     { field: 'diagnosis_text', headerName: 'Diagnosis', width: 300 },
   ]

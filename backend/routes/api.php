@@ -17,6 +17,16 @@ Route::prefix('v1')->group(function () {
         // Patients
         Route::apiResource('patients', App\Http\Controllers\Api\V1\PatientController::class);
         Route::get('/patients/search', [App\Http\Controllers\Api\V1\PatientController::class, 'search']);
+        Route::post('/patients/{patient}/portal-account', [App\Http\Controllers\Api\V1\PatientController::class, 'createPortalAccount']);
+
+        // Patient Portal (patient role / linked patient only)
+        Route::prefix('portal')->group(function () {
+            Route::get('/me', [App\Http\Controllers\Api\V1\PortalController::class, 'me']);
+            Route::get('/appointments', [App\Http\Controllers\Api\V1\PortalController::class, 'appointments']);
+            Route::get('/invoices', [App\Http\Controllers\Api\V1\PortalController::class, 'invoices']);
+            Route::get('/results', [App\Http\Controllers\Api\V1\PortalController::class, 'results']);
+            Route::get('/prescriptions', [App\Http\Controllers\Api\V1\PortalController::class, 'prescriptions']);
+        });
         
         // Appointments
         Route::apiResource('appointments', App\Http\Controllers\Api\V1\AppointmentController::class);
