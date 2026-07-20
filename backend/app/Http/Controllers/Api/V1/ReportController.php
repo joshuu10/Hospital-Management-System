@@ -3,85 +3,108 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Encounter;
-use App\Models\Invoice;
-use App\Models\Admission;
-use App\Models\Drug;
-use App\Models\LabOrder;
-use Illuminate\Support\Facades\DB;
+use App\Services\ReportExportService;
+use App\Services\ReportService;
+use App\Support\ReportRegistry;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('permission:view reports');
+    public function __construct(
+        private ReportService $reportService,
+        private ReportExportService $exportService
+    ) {
+        $this->middleware('auth:sanctum');
     }
 
-    public function dashboard()
+    public function types(): JsonResponse
     {
-        $hospitalId = auth()->user()->hospital_id;
-        $startDate = request('start_date', now()->subDays(30));
-        $endDate = request('end_date', now());
+        $reports = ReportRegistry::availableForUser(auth()->user());
 
-        return [
-            'visits_today' => Encounter::where('hospital_id', $hospitalId)
-                ->whereDate('started_at', today())
-                ->count(),
-            'revenue_today' => Invoice::where('hospital_id', $hospitalId)
-                ->whereDate('created_at', today())
-                ->where('status', '!=', 'void')
-                ->sum('total'),
-            'admissions_today' => Admission::where('hospital_id', $hospitalId)
-                ->whereDate('admitted_at', today())
-                ->count(),
-            'low_stock_count' => Drug::get()->filter(fn($d) => $d->isLowStock())->count(),
-        ];
+        return response()->json([
+            'reports' => collect($reports)->map(fn ($meta, $key) => [
+                'key' => $key,
+                'title' => $meta['title'],
+                'description' => $meta['description'],
+            ])->values(),
+        ]);
     }
 
-    public function visits()
+    public function show(string $type): JsonResponse
     {
-        $hospitalId = auth()->user()->hospital_id;
-        $startDate = request('start_date', now()->subDays(30));
-        $endDate = request('end_date', now());
+        $user = auth()->user();
+        abort_unless(ReportRegistry::userCanAccess($user, $type), 403, 'You do not have access to this report.');
 
-        return Encounter::where('hospital_id', $hospitalId)
-            ->whereBetween('started_at', [$startDate, $endDate])
-            ->selectRaw('DATE(started_at) as date, COUNT(*) as count')
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
+        $filters = request()->only(['start_date', 'end_date', 'status', 'department_id', 'movement_type', 'method', 'gender']);
+        $data = $this->reportService->get($type, $filters, $user);
+
+        return response()->json([
+            ...$data,
+            'rows' => collect($data['rows'])->values(),
+            'chart' => collect($data['chart'])->values(),
+            'chart_secondary' => isset($data['chart_secondary']) ? collect($data['chart_secondary'])->values() : [],
+        ]);
     }
 
-    public function revenue()
+    public function export(string $type, Request $request)
     {
-        $hospitalId = auth()->user()->hospital_id;
-        $startDate = request('start_date', now()->subDays(30));
-        $endDate = request('end_date', now());
+        $user = auth()->user();
+        abort_unless(ReportRegistry::userCanAccess($user, $type), 403, 'You do not have access to this report.');
 
-        return Invoice::where('hospital_id', $hospitalId)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('status', '!=', 'void')
-            ->selectRaw('DATE(created_at) as date, SUM(total) as revenue')
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
+        $format = $request->query('format', 'csv');
+        if (! in_array($format, ['csv', 'excel', 'xlsx', 'pdf'], true)) {
+            abort(422, 'Invalid export format. Use csv, excel, or pdf.');
+        }
+
+        $filters = $request->only(['start_date', 'end_date', 'status', 'department_id', 'movement_type', 'method', 'gender']);
+        $data = $this->reportService->get($type, $filters, $user);
+        $meta = ReportRegistry::REPORTS[$type];
+
+        return $this->exportService->export(
+            $meta['title'],
+            $data['columns'],
+            collect($data['rows'])->values()->all(),
+            $format
+        );
     }
 
-    public function topServices()
+    public function dashboard(): JsonResponse
     {
-        $hospitalId = auth()->user()->hospital_id;
-        $startDate = request('start_date', now()->subDays(30));
-        $endDate = request('end_date', now());
+        $user = auth()->user();
+        abort_unless($user->can('view reports') || $user->hasRole('super_admin'), 403);
 
-        return DB::table('invoice_items')
-            ->join('invoices', 'invoice_items.invoice_id', '=', 'invoices.id')
-            ->where('invoices.hospital_id', $hospitalId)
-            ->whereBetween('invoices.created_at', [$startDate, $endDate])
-            ->where('invoices.status', '!=', 'void')
-            ->select('invoice_items.description', DB::raw('SUM(invoice_items.qty) as total_qty, SUM(invoice_items.line_total) as total_revenue'))
-            ->groupBy('invoice_items.description')
-            ->orderByDesc('total_revenue')
-            ->limit(10)
-            ->get();
+        return response()->json($this->reportService->dashboardSummary($user));
+    }
+
+    public function visits(): JsonResponse
+    {
+        return response()->json(
+            collect($this->reportData('visits')['chart'])->values()
+        );
+    }
+
+    public function revenue(): JsonResponse
+    {
+        return response()->json(
+            collect($this->reportData('revenue')['chart'])->values()
+        );
+    }
+
+    public function topServices(): JsonResponse
+    {
+        return response()->json(
+            collect($this->reportData('top-services')['chart'])->values()
+        );
+    }
+
+    private function reportData(string $type): array
+    {
+        $user = auth()->user();
+        abort_unless(ReportRegistry::userCanAccess($user, $type), 403);
+
+        $filters = request()->only(['start_date', 'end_date', 'status', 'department_id', 'movement_type', 'method', 'gender']);
+
+        return $this->reportService->get($type, $filters, $user);
     }
 }

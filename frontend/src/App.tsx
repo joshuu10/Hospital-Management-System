@@ -20,6 +20,11 @@ import Users from './pages/Users'
 import Departments from './pages/Departments'
 import Services from './pages/Services'
 import Settings from './pages/Settings'
+import Reports from './pages/Reports'
+import Admissions from './pages/Admissions'
+import InventoryMovements from './pages/InventoryMovements'
+import Payments from './pages/Payments'
+import Hospitals from './pages/Hospitals'
 import PatientPortal from './pages/portal/PatientPortal'
 import AccessDenied from './pages/AccessDenied'
 
@@ -48,6 +53,7 @@ function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/reports" element={<Reports />} />
         <Route path="/patients" element={<RequirePermission permissions={['view patients']}><Patients /></RequirePermission>} />
         <Route path="/appointments" element={<RequirePermission permissions={['view appointments']}><Appointments /></RequirePermission>} />
         <Route path="/queue" element={<RequirePermission permissions={['view queue']}><Queue /></RequirePermission>} />
@@ -57,6 +63,10 @@ function App() {
         <Route path="/prescriptions" element={<RequirePermission permissions={['view prescriptions']}><Prescriptions /></RequirePermission>} />
         <Route path="/drugs" element={<RequirePermission permissions={['view drugs']}><Drugs /></RequirePermission>} />
         <Route path="/invoices" element={<RequirePermission permissions={['view invoices']}><Invoices /></RequirePermission>} />
+        <Route path="/payments" element={<RequirePermission permissions={['view invoices', 'receive payments']}><Payments /></RequirePermission>} />
+        <Route path="/admissions" element={<RequirePermission permissions={['view admissions']}><Admissions /></RequirePermission>} />
+        <Route path="/inventory" element={<RequirePermission permissions={['manage inventory']}><InventoryMovements /></RequirePermission>} />
+        <Route path="/hospitals" element={<RequireRole roles={['super_admin']}><Hospitals /></RequireRole>} />
         <Route path="/users" element={<RequireRole roles={['super_admin', 'hospital_admin']}><Users /></RequireRole>} />
         <Route path="/departments" element={<RequireRole roles={['super_admin', 'hospital_admin']}><Departments /></RequireRole>} />
         <Route path="/services" element={<RequireRole roles={['super_admin', 'hospital_admin']}><Services /></RequireRole>} />

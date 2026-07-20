@@ -42,8 +42,10 @@ export interface Patient {
   phone?: string
   email?: string
   address?: string
+  next_of_kin?: string
   insurance_provider?: string
   insurance_no?: string
+  user_id?: number | null
 }
 
 export interface Appointment {
@@ -79,6 +81,7 @@ export interface Encounter {
 export interface LabOrder {
   id: number
   encounter_id: number
+  encounter?: Encounter
   status: string
   priority: string
   items: LabOrderItem[]

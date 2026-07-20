@@ -27,6 +27,7 @@ export default function Dashboard() {
   const [stats, setStats] = useState<any>({})
   const [visits, setVisits] = useState<any[]>([])
   const [revenue, setRevenue] = useState<any[]>([])
+  const [topServices, setTopServices] = useState<any[]>([])
   const primaryRole = user?.roles?.[0]?.name ?? ''
 
   useEffect(() => {
@@ -35,19 +36,22 @@ export default function Dashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      const [statsRes, visitsRes, revenueRes] = await Promise.all([
+      const [statsRes, visitsRes, revenueRes, topServicesRes] = await Promise.all([
         api.get('/reports/dashboard'),
         api.get('/reports/visits'),
         api.get('/reports/revenue'),
+        api.get('/reports/top-services'),
       ])
       setStats(statsRes.data)
       setVisits(visitsRes.data)
       setRevenue(revenueRes.data)
+      setTopServices(Array.isArray(topServicesRes.data) ? topServicesRes.data : [])
     } catch (error) {
       // User may lack "view reports" permission – show empty state
       setStats({})
       setVisits([])
       setRevenue([])
+      setTopServices([])
     }
   }
 
@@ -136,6 +140,27 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </Grid>
+        {topServices.length > 0 && (
+          <Grid item xs={12}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>
+                  Top Services (Last 30 Days)
+                </Typography>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={topServices} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis type="number" />
+                    <YAxis type="category" dataKey="description" width={180} />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="total_revenue" fill="#ed6c02" name="Revenue" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </Grid>
+        )}
       </Grid>
     </Box>
   )

@@ -81,10 +81,15 @@ Route::prefix('v1')->group(function () {
         
         // Reports
         Route::prefix('reports')->group(function () {
+            Route::get('/types', [App\Http\Controllers\Api\V1\ReportController::class, 'types']);
             Route::get('/dashboard', [App\Http\Controllers\Api\V1\ReportController::class, 'dashboard']);
             Route::get('/visits', [App\Http\Controllers\Api\V1\ReportController::class, 'visits']);
             Route::get('/revenue', [App\Http\Controllers\Api\V1\ReportController::class, 'revenue']);
             Route::get('/top-services', [App\Http\Controllers\Api\V1\ReportController::class, 'topServices']);
+            Route::get('/{type}/export', [App\Http\Controllers\Api\V1\ReportController::class, 'export'])
+                ->where('type', 'visits|revenue|top-services|appointments|admissions|lab-orders|imaging-orders|prescriptions|inventory|invoices|payments|patients');
+            Route::get('/{type}', [App\Http\Controllers\Api\V1\ReportController::class, 'show'])
+                ->where('type', 'visits|revenue|top-services|appointments|admissions|lab-orders|imaging-orders|prescriptions|inventory|invoices|payments|patients');
         });
         
         // Notifications
